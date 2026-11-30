@@ -4,6 +4,7 @@ from pathlib import Path
 from PIL import Image
 from torch.utils.data import Dataset, DataLoader
 from torchvision import transforms as T
+import shutil
 
 
 #predetermined values that torchvision expects to use for normalization of inputs
@@ -30,8 +31,8 @@ def get_classes(root):
 
 
 def list_images(root, class_name):
-    """returns sorted list of .tif image paths inside one class folder"""
-    return sorted((Path(root) / class_name).glob("*.tif"))
+    """returns sorted list of .jpg image paths inside one class folder"""
+    return sorted((Path(root) / class_name).glob("*.jpg"))
 
 
 def make_splits(root, held_out, val_frac=0.2, seed=42):
@@ -99,3 +100,22 @@ def make_loader(samples, train, batch_size=64, num_workers=2):
     ds = CRCDataset(samples, get_transforms(train))
     return DataLoader(ds, batch_size=batch_size, shuffle=train,
                       num_workers=num_workers)
+
+def export_samples(samples, dst, n_per_class, seed=42):
+    """copies up to n_per_class JPEGs per class folder into dst"""
+    rng = random.Random(seed)
+    by_class = {}
+    for path, _ in samples:
+        by_class.setdefault(path.parent.name, []).append(path)
+    for cls, paths in sorted(by_class.items()):
+        paths = sorted(paths)
+        rng.shuffle(paths)
+        for p in paths[:n_per_class]:
+            out = Path(dst) / cls / p.name
+            out.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy(p, out)
+
+
+def folder_mb(path):
+    """total size of all files under path, in MB"""
+    return sum(f.stat().st_size for f in Path(path).rglob("*") if f.is_file()) / 1e6
