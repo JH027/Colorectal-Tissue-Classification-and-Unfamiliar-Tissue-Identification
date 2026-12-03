@@ -2,6 +2,8 @@ import torch
 import torch.nn as nn
 from torchvision import models
 from tqdm import tqdm
+import copy
+from sklearn.metrics import roc_auc_score
 
 
 def make_model(num_classes):
@@ -43,3 +45,28 @@ def evaluate(model, loader, loss_fn, device):
             correct += (out.argmax(dim=1) == y).sum().item()
             count += len(y)
     return total_loss / count, correct / count
+
+@torch.no_grad()
+def get_outputs(model, loader, device):
+    """returns probabilities, 512-d embeddings, and labels for every image in loader"""
+    
+    """probs --> how likely the model thinks each image belongs to that class --> each row adds up to 1"""
+    """8 columns, rows = num of images --> all_probs has shape [7180, 8]"""
+
+    """emb --> each row is an image, 512 columns for the features the network learned to detect --> all_emb[7180, 512] --> 512 bc the last block of network produces 512 feature channels"""
+    """similar tissues get similar rows"""
+    """use for distance score --> basically each row is a point in a 512-dim space, and the same tissue types imgs form clusters"""
+
+    
+    """labels --> one number per image (true answer, 0-7 for known classes in order of known list 0=ADI, 1=BACK... and -1 for unknown)"""
+    model.eval()
+    body = copy.deepcopy(model)
+    body.fc = torch.nn.Identity()
+    all_probs, all_emb, all_labels = [], [], []
+    for x, y in loader:
+        emb = body(x.to(device))
+        probs = torch.softmax(model.fc(emb), dim=1)
+        all_probs.append(probs.cpu())
+        all_emb.append(emb.cpu())
+        all_labels.append(y)
+    return torch.cat(all_probs), torch.cat(all_emb), torch.cat(all_labels)
