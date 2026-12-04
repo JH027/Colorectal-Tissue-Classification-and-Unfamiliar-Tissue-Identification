@@ -3,14 +3,16 @@ import torch.nn as nn
 from torchvision import models
 from tqdm import tqdm
 import copy
-from sklearn.metrics import roc_auc_score
 
 
-def make_model(num_classes):
+def make_model(num_classes, pretrained = True):
     """loads ImageNet-pretrained ResNet-18 and swaps the last layer to output num_classes scores"""
     """take in batch of images, output batch number of rows and 8 columns --> each row holds one image's 8 scores --> highest is the prediction"""
-    #loads weights pretrained on imgs --> gives basically head start to detecting edges textures shape --> summarize as numbers that capture key things abt img
-    model = models.resnet18(weights=models.ResNet18_Weights.IMAGENET1K_V1)
+
+    #pretrained --> loads weights pretrained on imgs --> gives basically head start to detecting edges textures shape --> summarize as numbers that capture key things abt img
+    #not pretrained --> for project.ipynb --> will use weights from trained checkpoint in models dir
+    weights = models.ResNet18_Weights.IMAGENET1K_V1 if pretrained else None
+    model = models.resnet18(weights=weights)
     #reads 512 numbers from the img and decides which class it is
     model.fc = nn.Linear(model.fc.in_features, num_classes)
     return model
