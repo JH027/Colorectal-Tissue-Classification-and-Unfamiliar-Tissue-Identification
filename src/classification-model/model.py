@@ -39,7 +39,7 @@ def evaluate(model, loader, loss_fn, device):
     model.eval()
     total_loss, correct, count = 0.0, 0, 0
     with torch.no_grad():
-        for x, y in loader:
+        for x, y in tqdm(loader, unit="batch", leave = True):
             x, y = x.to(device), y.to(device)
             out = model(x)
             loss = loss_fn(out, y)
@@ -65,7 +65,7 @@ def get_outputs(model, loader, device):
     body = copy.deepcopy(model)
     body.fc = torch.nn.Identity()
     all_probs, all_emb, all_labels = [], [], []
-    for x, y in loader:
+    for x, y in tqdm(loader, unit="batch", leave = True):
         emb = body(x.to(device))
         probs = torch.softmax(model.fc(emb), dim=1)
         all_probs.append(probs.cpu())
