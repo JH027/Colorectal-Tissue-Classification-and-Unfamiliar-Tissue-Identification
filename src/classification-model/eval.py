@@ -1,4 +1,6 @@
-from sklearn.metrics import roc_curve, auc, roc_auc_score
+import numpy as np
+import torch
+from sklearn.metrics import roc_curve, auc, roc_auc_score, confusion_matrix, ConfusionMatrixDisplay
 import matplotlib.pyplot as plt
 
 def plot_roc_auc_curve(is_unknown, conf_score, dist_score):
@@ -23,4 +25,55 @@ def plot_roc_auc_curve(is_unknown, conf_score, dist_score):
     )
     ax.set_aspect("equal")
     ax.legend(loc="center left", bbox_to_anchor=(1.02, 0.5))
+    plt.show()
+
+def _np(x):
+    return x.detach().cpu().numpy() if torch.is_tensor(x) else np.asarray(x)
+
+
+def plot_score_histogram(score, labels, threshold, xlabel="Distance to nearest class center"):
+    """overlapping histograms of a score for known vs unknown images"""
+    score, labels = _np(score), _np(labels)
+    thr = float(threshold)
+    fig, ax = plt.subplots(figsize=(7, 4))
+    ax.hist(score[labels != -1], bins=60, alpha=0.6, density=True, label="Known")
+    ax.hist(score[labels == -1], bins=60, alpha=0.6, density=True, label="Unknown")
+    ax.axvline(thr, color="k", linestyle="--", label=f"Threshold {thr:.1f}")
+    ax.set(xlabel=xlabel, ylabel="Density", title="Score distribution: known vs unknown")
+    ax.legend()
+    plt.show()
+
+
+def plot_confusion_matrix(labels, final, class_names):
+    """9-outcome confusion matrix: known classes plus an Unknown/Rejected row and column"""
+    labels, final = _np(labels), _np(final)
+    order = list(range(len(class_names))) + [-1]
+    cm = confusion_matrix(labels, final, labels=order)
+    disp = ConfusionMatrixDisplay(cm, display_labels=list(class_names) + ["Unknown"])
+    fig, ax = plt.subplots(figsize=(7, 6))
+    disp.plot(ax=ax, xticks_rotation=45, colorbar=False)
+    ax.set_title("Confusion matrix (rows: true, columns: predicted)")
+    plt.show()
+
+
+def plot_unknown_assignments(preds, labels, class_names):
+    """which known class the classifier picks for the unknown images before rejection."""
+    preds, labels = _np(preds), _np(labels)
+    counts = np.bincount(preds[labels == -1], minlength=len(class_names))
+    fig, ax = plt.subplots(figsize=(7, 3.5))
+    ax.bar(class_names, counts)
+    ax.set(ylabel="Unknown images", title="Closest known class assigned to unknown images")
+    plt.show()
+
+
+def plot_threshold_tradeoff(df, chosen=None):
+    """df columns: percentile, unknown_detected, known_rejected, known_acc_with_rejection, overall_acc."""
+    fig, ax = plt.subplots(figsize=(7, 4))
+    for col in ["unknown_detected", "known_rejected", "known_acc_with_rejection", "overall_acc"]:
+        ax.plot(df["percentile"], df[col], marker="o", label=col)
+    if chosen is not None:
+        ax.axvline(chosen, color="k", linestyle="--", label=f"chosen {chosen}")
+    ax.set(xlabel="Validation percentile for threshold", ylabel="Rate", title="Threshold tradeoff")
+    ax.invert_xaxis()
+    ax.legend(fontsize=8)
     plt.show()
