@@ -2,6 +2,8 @@ import numpy as np
 import torch
 from sklearn.metrics import roc_curve, auc, roc_auc_score, confusion_matrix, ConfusionMatrixDisplay
 import matplotlib.pyplot as plt
+import random
+from PIL import Image
 
 def plot_roc_auc_curve(is_unknown, conf_score, dist_score):
     """Given the whether each sample is unknown, and the score calculated using
@@ -76,4 +78,23 @@ def plot_threshold_tradeoff(df, chosen=None):
     ax.set(xlabel="Validation percentile for threshold", ylabel="Rate", title="Threshold tradeoff")
     ax.invert_xaxis()
     ax.legend(fontsize=8)
+    plt.show()
+
+def show_examples(test, labels, final, known, mask, title, n=4, seed=42):
+    """Show up to n random test images where `mask` is True, with true and predicted names."""
+    def name(i):
+        return "UNKNOWN" if i == -1 else known[i]
+
+    idx = mask.nonzero().flatten().tolist()
+    if not idx:
+        print(f"{title}: no examples")
+        return
+    idx = random.Random(seed).sample(idx, min(n, len(idx)))
+
+    fig, axes = plt.subplots(1, len(idx), figsize=(3 * len(idx), 3.4), squeeze=False)
+    for ax, i in zip(axes[0], idx):
+        ax.imshow(Image.open(test[i][0]))
+        ax.axis("off")
+        ax.set_title(f"true: {name(labels[i].item())}\npred: {name(final[i].item())}", fontsize=9)
+    fig.suptitle(title)
     plt.show()
