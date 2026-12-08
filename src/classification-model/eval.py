@@ -29,6 +29,42 @@ def plot_roc_auc_curve(is_unknown, conf_score, dist_score):
     ax.legend(loc="center left", bbox_to_anchor=(1.02, 0.5))
     plt.show()
 
+def plot_unknown_confidence_matrix(labels, scores, preds, threshold, method_name):
+  """Plot confidence matrix where `positive` means identifying a unknown sample correctly"""
+
+  final = preds.clone()
+  final[scores > threshold] = -1
+
+  known_mask = labels != -1
+  unknown_mask = ~known_mask
+
+  true_unknown =  (labels == -1).cpu().numpy()
+  pred_unknown = (scores > threshold).cpu().numpy()
+
+  cm = confusion_matrix(
+      true_unknown, pred_unknown,
+      labels=[False, True]
+  )
+
+  ConfusionMatrixDisplay(
+      confusion_matrix=cm,
+      display_labels=["Known", "Unknown"]
+  ).plot(cmap="Blues", values_format="d", colorbar=False)
+  plt.title(f"Unknown Dectection Confusion Matrix using {method_name}")
+  plt.show()
+
+  # threshold score below which `percentile` of known validation imgs fall
+  print("threshold:", threshold.item())
+
+  #of known test imgs, what % are both accepted and correctly classified
+  print("known accuracy (with rejection):", (final[known_mask] == labels[known_mask]).float().mean().item())
+
+  #correclty identified unknowns
+  print("unknown detected:", (final[unknown_mask] == -1).float().mean().item())
+
+  print("known wrongly rejected:", (final[known_mask] == -1).float().mean().item())
+  print("overall accuracy (9 outcomes):", (final == labels).float().mean().item())
+
 def _np(x):
     return x.detach().cpu().numpy() if torch.is_tensor(x) else np.asarray(x)
 
